@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'home_screen.dart';
 
@@ -12,6 +13,11 @@ class NewsDetailScreen extends StatelessWidget {
     const softTealBg = Color(0xFFE8F5F3);
     const darkText = Color(0xFF0F172A);
     const mutedText = Color(0xFF475569);
+
+    final hasImage =
+        newsItem.imagePath != null &&
+        newsItem.imagePath!.trim().isNotEmpty &&
+        File(newsItem.imagePath!).existsSync();
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -39,6 +45,18 @@ class NewsDetailScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (hasImage) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.file(
+                      File(newsItem.imagePath!),
+                      width: double.infinity,
+                      height: 200,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                ],
                 Row(
                   children: [
                     Container(

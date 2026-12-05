@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/appointment.dart';
 import 'home_screen.dart';
 import 'chat_screen.dart';
 import 'my_appointments_screen.dart';
@@ -14,6 +15,8 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   late int _currentIndex;
+  final ValueNotifier<List<Appointment>> _appointmentsNotifier =
+      ValueNotifier<List<Appointment>>([]);
 
   @override
   void initState() {
@@ -21,21 +24,47 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     _currentIndex = widget.initialIndex;
   }
 
-  // الشاشات الثلاث الأساسية للتطبيق
+  @override
+  void dispose() {
+    _appointmentsNotifier.dispose();
+    super.dispose();
+  }
+
+  void _handleAppointmentBooked(Appointment newAppointment) {
+    final updated = [newAppointment, ..._appointmentsNotifier.value];
+    _appointmentsNotifier.value = updated;
+  }
+
+  void _handleCancelAppointment(String appointmentId) {
+    final updated = _appointmentsNotifier.value.map((apt) {
+      if (apt.id == appointmentId) {
+        return apt.copyWith(status: AppointmentStatus.cancelled);
+      }
+      return apt;
+    }).toList();
+    _appointmentsNotifier.value = updated;
+  }
+
   late final List<Widget> _screens = [
     HomeScreen(
       onOpenChat: () => setState(() => _currentIndex = 1),
       onOpenAppointments: () => setState(() => _currentIndex = 2),
     ),
-    const ChatScreen(),
-    const MyAppointmentsScreen(),
+    ChatScreen(
+      onAppointmentBooked: _handleAppointmentBooked,
+      onGoToAppointments: () => setState(() => _currentIndex = 2),
+    ),
+    MyAppointmentsScreen(
+      appointmentsListenable: _appointmentsNotifier,
+      onCancelAppointment: _handleCancelAppointment,
+      onGoToChat: () => setState(() => _currentIndex = 1),
+    ),
   ];
 
   @override
   Widget build(BuildContext context) {
     const primaryTeal = Color(0xFF0D9488);
     const softTealBg = Color(0xFFE8F5F3);
-    const darkText = Color(0xFF0F172A);
     const mutedText = Color(0xFF64748B);
 
     return Directionality(
