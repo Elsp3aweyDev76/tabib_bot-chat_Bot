@@ -6,6 +6,7 @@ class UserAccount {
   final String email;
   final String phone;
   final String passwordHash;
+  final String passwordSalt;
   final UserRole role;
   final String? specialty;
   final String? licenseNumber;
@@ -17,6 +18,7 @@ class UserAccount {
     required this.email,
     required this.phone,
     required this.passwordHash,
+    required this.passwordSalt,
     required this.role,
     this.specialty,
     this.licenseNumber,
@@ -30,6 +32,7 @@ class UserAccount {
       'email': email.trim().toLowerCase(),
       'phone': phone.trim(),
       'passwordHash': passwordHash,
+      'passwordSalt': passwordSalt,
       'role': role.name,
       'specialty': specialty,
       'licenseNumber': licenseNumber,
@@ -44,6 +47,7 @@ class UserAccount {
       email: map['email'] as String,
       phone: map['phone'] as String,
       passwordHash: map['passwordHash'] as String,
+      passwordSalt: (map['passwordSalt'] as String?) ?? '',
       role: UserRole.values.firstWhere(
         (r) => r.name == map['role'],
         orElse: () => UserRole.patient,

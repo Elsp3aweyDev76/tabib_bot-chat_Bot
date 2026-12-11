@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
-import '../core/hive_support_storage.dart';
+import '../core/app_theme.dart';
+import '../core/clinic_app_controller.dart';
+import '../models/staff_request.dart';
 import '../models/user_account.dart';
+import '../widgets/doctor_fields_section.dart';
+import '../widgets/role_option_card.dart';
 import 'staff_login_screen.dart';
-
-enum StaffRole { doctor, staff }
 
 class StaffRegisterScreen extends StatefulWidget {
   const StaffRegisterScreen({super.key});
@@ -13,12 +15,6 @@ class StaffRegisterScreen extends StatefulWidget {
 }
 
 class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
-  static const primaryTeal = Color(0xFF0D9488);
-  static const darkTeal = Color(0xFF0F766E);
-  static const softTealBg = Color(0xFFE8F5F3);
-  static const darkText = Color(0xFF0F172A);
-  static const mutedText = Color(0xFF475569);
-
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
@@ -27,16 +23,8 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
   final _notesController = TextEditingController();
 
   StaffRole _selectedRole = StaffRole.doctor;
-  String? _selectedSpecialty = 'الباطنة والقلب';
+  String? _selectedSpecialty = DoctorFieldsSection.specialties.first;
   bool _isSubmitting = false;
-
-  final List<String> _specialties = const [
-    'الباطنة والقلب',
-    'التشخيص والمتابعة',
-    'الأطفال',
-    'العظام',
-    'الجلدية',
-  ];
 
   @override
   void dispose() {
@@ -49,13 +37,12 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
   }
 
   Future<void> _submitSupportRequest() async {
-    final form = _formKey.currentState;
-    if (form == null || !form.validate()) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
 
     setState(() => _isSubmitting = true);
-
     final isDoctor = _selectedRole == StaffRole.doctor;
-    final created = await HiveSupportStorage.instance.submitRequest(
+
+    final request = await ClinicAppController.instance.submitSupportRequest(
       fullName: _nameController.text,
       email: _emailController.text,
       phone: _phoneController.text,
@@ -78,14 +65,14 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
           ),
           content: Text(
-            'مرحباً ${created.fullName}، تم استلام طلبك بنجاح وهو بانتظار مراجعة الدعم الفني.\n\n'
-            'بمجرد الموافقة على الطلب، سيتم إرسال رسالة تحتوي على بيانات الحساب وكلمة المرور إلى (${created.email}).',
+            'مرحباً ${request.fullName}، تم استلام طلبك بنجاح وهو بانتظار مراجعة الدعم الفني.\n\n'
+            'بمجرد الموافقة على الطلب، سيتم إرسال رسالة تحتوي على بيانات الحساب وكلمة المرور إلى (${request.email}).',
             style: const TextStyle(height: 1.6, fontSize: 14),
           ),
           actions: [
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: primaryTeal,
+                backgroundColor: ClinicColors.primaryTeal,
                 foregroundColor: Colors.white,
               ),
               onPressed: () {
@@ -103,39 +90,6 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
     );
   }
 
-  InputDecoration _fieldDecoration({
-    required String label,
-    required String hint,
-    required IconData prefixIcon,
-  }) {
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      labelStyle: const TextStyle(color: mutedText, fontSize: 13.5),
-      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
-      prefixIcon: Icon(prefixIcon, color: primaryTeal, size: 20),
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: primaryTeal, width: 1.6),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFDC2626)),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDoctor = _selectedRole == StaffRole.doctor;
@@ -143,11 +97,11 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: ClinicColors.scaffoldBg,
         appBar: AppBar(
           backgroundColor: Colors.white,
           elevation: 0,
-          foregroundColor: darkText,
+          foregroundColor: ClinicColors.darkText,
           title: const Text(
             'طلب حساب من الدعم الفني',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
@@ -164,15 +118,17 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: softTealBg,
+                    color: ClinicColors.softTealBg,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: primaryTeal.withOpacity(0.25)),
+                    border: Border.all(
+                      color: ClinicColors.primaryTeal.withValues(alpha: 0.25),
+                    ),
                   ),
                   child: const Row(
                     children: [
                       Icon(
                         Icons.support_agent_rounded,
-                        color: primaryTeal,
+                        color: ClinicColors.primaryTeal,
                         size: 28,
                       ),
                       SizedBox(width: 12),
@@ -180,7 +136,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
                         child: Text(
                           'املأ النموذج التالي لإرسال طلبك إلى الدعم الفني. بعد الموافقة سيتم إرسال رسالة تتضمن الحساب وكلمة المرور.',
                           style: TextStyle(
-                            color: darkText,
+                            color: ClinicColors.darkText,
                             fontSize: 13.5,
                             height: 1.5,
                           ),
@@ -195,14 +151,14 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: darkText,
+                    color: ClinicColors.darkText,
                   ),
                 ),
                 const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
-                      child: _RoleOptionCard(
+                      child: RoleOptionCard(
                         title: 'طبيب',
                         subtitle: 'كشف ومتابعة طبية',
                         icon: Icons.medical_information_rounded,
@@ -213,7 +169,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: _RoleOptionCard(
+                      child: RoleOptionCard(
                         title: 'عامل بالعيادة',
                         subtitle: 'استقبال وإدارة مواعيد',
                         icon: Icons.badge_rounded,
@@ -228,10 +184,10 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
                 TextFormField(
                   controller: _nameController,
                   textInputAction: TextInputAction.next,
-                  decoration: _fieldDecoration(
+                  decoration: ClinicTheme.inputDecoration(
                     label: 'الاسم الكامل',
                     hint: 'مثال: د. أحمد منصور أو أ. سارة حسن',
-                    prefixIcon: Icons.person_outline_rounded,
+                    icon: Icons.person_outline_rounded,
                   ),
                   validator: (v) => (v == null || v.trim().length < 3)
                       ? 'يرجى إدخال الاسم الكامل'
@@ -242,10 +198,10 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
-                  decoration: _fieldDecoration(
+                  decoration: ClinicTheme.inputDecoration(
                     label: 'البريد الإلكتروني لاستلام بيانات الحساب',
                     hint: 'name@clinic.com',
-                    prefixIcon: Icons.email_outlined,
+                    icon: Icons.email_outlined,
                   ),
                   validator: (v) {
                     final text = v?.trim() ?? '';
@@ -262,58 +218,30 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
-                  decoration: _fieldDecoration(
+                  decoration: ClinicTheme.inputDecoration(
                     label: 'رقم الهاتف',
                     hint: '01xxxxxxxxx',
-                    prefixIcon: Icons.phone_outlined,
+                    icon: Icons.phone_outlined,
                   ),
                   validator: (v) => (v == null || v.trim().length < 8)
                       ? 'يرجى إدخال رقم هاتف صحيح'
                       : null,
                 ),
-                if (isDoctor) ...[
-                  const SizedBox(height: 14),
-                  DropdownButtonFormField<String>(
-                    initialValue: _selectedSpecialty,
-                    decoration: _fieldDecoration(
-                      label: 'التخصص الطبي',
-                      hint: 'اختر التخصص',
-                      prefixIcon: Icons.local_hospital_outlined,
-                    ),
-                    items: _specialties
-                        .map(
-                          (spec) => DropdownMenuItem<String>(
-                            value: spec,
-                            child: Text(spec),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) =>
+                if (isDoctor)
+                  DoctorFieldsSection(
+                    selectedSpecialty: _selectedSpecialty,
+                    licenseController: _licenseController,
+                    onSpecialtyChanged: (val) =>
                         setState(() => _selectedSpecialty = val),
                   ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _licenseController,
-                    textInputAction: TextInputAction.next,
-                    decoration: _fieldDecoration(
-                      label: 'رقم الترخيص / القيد الطبي',
-                      hint: 'أدخل رقم الترخيص المهني',
-                      prefixIcon: Icons.verified_user_outlined,
-                    ),
-                    validator: (v) =>
-                        (isDoctor && (v == null || v.trim().isEmpty))
-                        ? 'يرجى إدخال رقم الترخيص الطبي'
-                        : null,
-                  ),
-                ],
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _notesController,
                   maxLines: 3,
-                  decoration: _fieldDecoration(
+                  decoration: ClinicTheme.inputDecoration(
                     label: 'ملاحظات للدعم الفني (اختياري)',
                     hint: 'أي تفاصيل إضافية حول القسم أو مواعيد العمل',
-                    prefixIcon: Icons.notes_rounded,
+                    icon: Icons.notes_rounded,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -323,7 +251,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
                   child: ElevatedButton.icon(
                     onPressed: _isSubmitting ? null : _submitSupportRequest,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: darkTeal,
+                      backgroundColor: ClinicColors.darkTeal,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -354,7 +282,10 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
                   children: [
                     const Text(
                       'تم استلام بيانات حسابك؟',
-                      style: TextStyle(color: mutedText, fontSize: 13.5),
+                      style: TextStyle(
+                        color: ClinicColors.mutedText,
+                        fontSize: 13.5,
+                      ),
                     ),
                     TextButton(
                       onPressed: () {
@@ -368,7 +299,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
                       child: const Text(
                         'تسجيل الدخول',
                         style: TextStyle(
-                          color: primaryTeal,
+                          color: ClinicColors.primaryTeal,
                           fontWeight: FontWeight.bold,
                           fontSize: 13.5,
                         ),
@@ -379,65 +310,6 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RoleOptionCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _RoleOptionCard({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  static const primaryTeal = Color(0xFF0D9488);
-  static const softTealBg = Color(0xFFE8F5F3);
-  static const darkText = Color(0xFF0F172A);
-  static const mutedText = Color(0xFF475569);
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: selected ? softTealBg : Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: selected ? primaryTeal : const Color(0xFFE2E8F0),
-            width: selected ? 1.8 : 1,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: selected ? primaryTeal : mutedText, size: 24),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-                color: selected ? primaryTeal : darkText,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              style: const TextStyle(fontSize: 12, color: mutedText),
-            ),
-          ],
         ),
       ),
     );

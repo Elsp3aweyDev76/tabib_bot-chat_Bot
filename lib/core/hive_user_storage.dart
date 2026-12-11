@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:hive/hive.dart';
 import '../models/user_account.dart';
@@ -12,15 +13,19 @@ class HiveUserStorage {
 
   Box get _box {
     if (!Hive.isBoxOpen(_boxName)) {
-      throw StateError(
-        'الصندوق $_boxName غير مفتوح؛ تأكد من فتحه في main().',
-      );
+      throw StateError('الصندوق $_boxName غير مفتوح؛ تأكد من فتحه في main().');
     }
     return Hive.box(_boxName);
   }
 
-  String hashPassword(String rawPassword) {
-    return sha256.convert(utf8.encode(rawPassword)).toString();
+  String generateSalt({int byteLength = 16}) {
+    final random = Random.secure();
+    final bytes = List<int>.generate(byteLength, (_) => random.nextInt(256));
+    return base64Encode(bytes);
+  }
+
+  String hashPassword(String rawPassword, {required String salt}) {
+    return sha256.convert(utf8.encode('$salt:$rawPassword')).toString();
   }
 
   bool isEmailExists(String email) {
@@ -36,19 +41,22 @@ class HiveUserStorage {
     required UserRole role,
     String? specialty,
     String? licenseNumber,
+    bool setAsCurrentUser = true,
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
     if (isEmailExists(normalizedEmail)) {
       throw Exception('هذا البريد الإلكتروني مسجل مسبقاً');
     }
 
+    final salt = generateSalt();
     final id = 'usr_${DateTime.now().millisecondsSinceEpoch}';
     final account = UserAccount(
       id: id,
       fullName: fullName.trim(),
       email: normalizedEmail,
       phone: phone.trim(),
-      passwordHash: hashPassword(plainPassword),
+      passwordHash: hashPassword(plainPassword, salt: salt),
+      passwordSalt: salt,
       role: role,
       specialty: specialty,
       licenseNumber: licenseNumber,
@@ -56,7 +64,9 @@ class HiveUserStorage {
     );
 
     await _box.put(id, account.toMap());
-    await _box.put(_currentUserKey, account.toMap());
+    if (setAsCurrentUser) {
+      await _box.put(_currentUserKey, account.toMap());
+    }
     return account;
   }
 
@@ -65,13 +75,17 @@ class HiveUserStorage {
     required String plainPassword,
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
-    final hashed = hashPassword(plainPassword);
 
     for (final entry in _box.toMap().entries) {
       if (entry.key == _currentUserKey) continue;
-      final raw = entry.value;
-      if (raw['email'] == normalizedEmail && raw['passwordHash'] == hashed) {
-        final account = UserAccount.fromMap(raw);
+      final account = UserAccount.fromMap(entry.value);
+      if (account.email != normalizedEmail) continue;
+
+      final candidateHash = hashPassword(
+        plainPassword,
+        salt: account.passwordSalt,
+      );
+      if (account.passwordHash == candidateHash) {
         await _box.put(_currentUserKey, account.toMap());
         return account;
       }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import '../core/hive_user_storage.dart';
+import '../core/app_theme.dart';
+import '../core/clinic_app_controller.dart';
 import '../models/user_account.dart';
 import 'staff_register_screen.dart';
+import 'support_requests_screen.dart';
 
 class StaffLoginScreen extends StatefulWidget {
   final ValueChanged<UserAccount>? onLoginSuccess;
@@ -13,12 +15,6 @@ class StaffLoginScreen extends StatefulWidget {
 }
 
 class _StaffLoginScreenState extends State<StaffLoginScreen> {
-  static const primaryTeal = Color(0xFF0D9488);
-  static const darkTeal = Color(0xFF0F766E);
-  static const softTealBg = Color(0xFFE8F5F3);
-  static const darkText = Color(0xFF0F172A);
-  static const mutedText = Color(0xFF475569);
-
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -33,15 +29,29 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
     super.dispose();
   }
 
-  Future<void> _submitLogin() async {
-    final form = _formKey.currentState;
-    if (form == null || !form.validate()) return;
+  String _roleLabel(UserRole role) => switch (role) {
+    UserRole.doctor => 'طبيب',
+    UserRole.staff => 'عامل بالعيادة',
+    UserRole.patient => 'مستخدم',
+  };
 
+  void _showSnack(String msg, {required bool isError}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: isError
+            ? ClinicColors.dangerRed
+            : ClinicColors.darkTeal,
+        behavior: SnackBarBehavior.floating,
+        content: Text(msg, style: const TextStyle(color: Colors.white)),
+      ),
+    );
+  }
+
+  Future<void> _submitLogin() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _isSubmitting = true);
 
-    await Future.delayed(const Duration(milliseconds: 400));
-
-    final account = await HiveUserStorage.instance.loginUser(
+    final account = await ClinicAppController.instance.login(
       email: _emailController.text,
       plainPassword: _passwordController.text,
     );
@@ -50,73 +60,16 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
     setState(() => _isSubmitting = false);
 
     if (account == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: Color(0xFFDC2626),
-          behavior: SnackBarBehavior.floating,
-          content: Text(
-            'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
-            style: TextStyle(color: Colors.white),
-          ),
-        ),
-      );
+      _showSnack('البريد الإلكتروني أو كلمة المرور غير صحيحة.', isError: true);
       return;
     }
 
-    final roleLabel = account.role == UserRole.doctor
-        ? 'طبيب'
-        : account.role == UserRole.staff
-        ? 'عامل بالعيادة'
-        : 'مستخدم';
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: darkTeal,
-        behavior: SnackBarBehavior.floating,
-        content: Text(
-          'مرحباً ${account.fullName} ($roleLabel) — تم تسجيل الدخول بنجاح.',
-          style: const TextStyle(color: Colors.white),
-        ),
-      ),
+    _showSnack(
+      'مرحباً ${account.fullName} (${_roleLabel(account.role)}) — تم تسجيل الدخول بنجاح.',
+      isError: false,
     );
-
     widget.onLoginSuccess?.call(account);
     Navigator.pop(context, account);
-  }
-
-  InputDecoration _fieldDecoration({
-    required String label,
-    required String hint,
-    required IconData prefixIcon,
-    Widget? suffixIcon,
-  }) {
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      labelStyle: const TextStyle(color: mutedText, fontSize: 13.5),
-      hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
-      prefixIcon: Icon(prefixIcon, color: primaryTeal, size: 20),
-      suffixIcon: suffixIcon,
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: primaryTeal, width: 1.6),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFDC2626)),
-      ),
-    );
   }
 
   @override
@@ -124,11 +77,11 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: ClinicColors.scaffoldBg,
         appBar: AppBar(
           backgroundColor: Colors.white,
           elevation: 0,
-          foregroundColor: darkText,
+          foregroundColor: ClinicColors.darkText,
           title: const Text(
             'تسجيل دخول طاقم العيادة',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
@@ -139,25 +92,30 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
           child: Form(
             key: _formKey,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: softTealBg,
+                    color: ClinicColors.softTealBg,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: primaryTeal.withOpacity(0.25)),
+                    border: Border.all(
+                      color: ClinicColors.primaryTeal.withValues(alpha: 0.25),
+                    ),
                   ),
                   child: const Row(
                     children: [
-                      Icon(Icons.login_rounded, color: primaryTeal, size: 28),
+                      Icon(
+                        Icons.login_rounded,
+                        color: ClinicColors.primaryTeal,
+                        size: 28,
+                      ),
                       SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'سجّل دخولك بحسابك المسجل في العيادة للوصول إلى أدوات الطبيب أو فريق العمل.',
                           style: TextStyle(
-                            color: darkText,
+                            color: ClinicColors.darkText,
                             fontSize: 13.5,
                             height: 1.5,
                           ),
@@ -171,16 +129,14 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
-                  decoration: _fieldDecoration(
+                  decoration: ClinicTheme.inputDecoration(
                     label: 'البريد الإلكتروني',
                     hint: 'name@clinic.com',
-                    prefixIcon: Icons.email_outlined,
+                    icon: Icons.email_outlined,
                   ),
-                  validator: (value) {
-                    final text = value?.trim() ?? '';
-                    if (text.isEmpty ||
-                        !text.contains('@') ||
-                        !text.contains('.')) {
+                  validator: (v) {
+                    final t = v?.trim() ?? '';
+                    if (t.isEmpty || !t.contains('@') || !t.contains('.')) {
                       return 'يرجى إدخال بريد إلكتروني صحيح';
                     }
                     return null;
@@ -192,28 +148,25 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
                   obscureText: _obscurePassword,
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _submitLogin(),
-                  decoration: _fieldDecoration(
+                  decoration: ClinicTheme.inputDecoration(
                     label: 'كلمة المرور',
                     hint: 'أدخل كلمة المرور',
-                    prefixIcon: Icons.lock_outline_rounded,
-                    suffixIcon: IconButton(
+                    icon: Icons.lock_outline_rounded,
+                    suffix: IconButton(
                       onPressed: () =>
                           setState(() => _obscurePassword = !_obscurePassword),
                       icon: Icon(
                         _obscurePassword
                             ? Icons.visibility_off_outlined
                             : Icons.visibility_outlined,
-                        color: mutedText,
+                        color: ClinicColors.mutedText,
                         size: 20,
                       ),
                     ),
                   ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'يرجى إدخال كلمة المرور';
-                    }
-                    return null;
-                  },
+                  validator: (v) => (v == null || v.isEmpty)
+                      ? 'يرجى إدخال كلمة المرور'
+                      : null,
                 ),
                 const SizedBox(height: 24),
                 SizedBox(
@@ -222,7 +175,7 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
                   child: ElevatedButton(
                     onPressed: _isSubmitting ? null : _submitLogin,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryTeal,
+                      backgroundColor: ClinicColors.primaryTeal,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -252,27 +205,49 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
                   children: [
                     const Text(
                       'ليس لديك حساب بعد؟',
-                      style: TextStyle(color: mutedText, fontSize: 13.5),
+                      style: TextStyle(
+                        color: ClinicColors.mutedText,
+                        fontSize: 13.5,
+                      ),
                     ),
                     TextButton(
-                      onPressed: () {
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const StaffRegisterScreen(),
-                          ),
-                        );
-                      },
+                      onPressed: () => Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const StaffRegisterScreen(),
+                        ),
+                      ),
                       child: const Text(
                         'اطلب حساباً من الدعم الفني',
                         style: TextStyle(
-                          color: primaryTeal,
+                          color: ClinicColors.primaryTeal,
                           fontWeight: FontWeight.bold,
                           fontSize: 13.5,
                         ),
                       ),
                     ),
                   ],
+                ),
+                TextButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const SupportRequestsScreen(),
+                    ),
+                  ),
+                  icon: const Icon(
+                    Icons.admin_panel_settings_outlined,
+                    size: 18,
+                    color: ClinicColors.darkTeal,
+                  ),
+                  label: const Text(
+                    'مراجعة طلبات انضمام الطاقم (الدعم الفني)',
+                    style: TextStyle(
+                      color: ClinicColors.darkTeal,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
               ],
             ),

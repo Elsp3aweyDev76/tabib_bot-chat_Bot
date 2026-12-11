@@ -1,11 +1,11 @@
-import 'dart:math';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import '../models/appointment.dart';
+import '../models/clinic_content.dart';
+import '../models/staff_request.dart';
 import '../models/time_slot.dart';
 import '../models/user_account.dart';
-import '../screens/home_screen.dart';
+import 'clinic_seed_data.dart';
 import 'hive_support_storage.dart';
 import 'hive_user_storage.dart';
 
@@ -13,8 +13,9 @@ class ClinicAppController extends ChangeNotifier {
   ClinicAppController._();
   static final ClinicAppController instance = ClinicAppController._();
 
-  static const String _newsBoxName = 'newsBox';
-  static const String _appointmentsBoxName = 'appointmentsBox';
+  static const _newsBoxName = 'newsBox';
+  static const _appointmentsBoxName = 'appointmentsBox';
+  static const _requestsBoxName = 'staffRequestsBox';
 
   int _currentIndex = 0;
   UserAccount? _currentUser;
@@ -30,27 +31,22 @@ class ClinicAppController extends ChangeNotifier {
   List<StaffAccessRequest> get supportRequests =>
       List.unmodifiable(_supportRequests);
   List<TimeSlot> get availableSlots => List.unmodifiable(_availableSlots);
-
   bool get isLoggedIn => _currentUser != null;
 
-  bool get canPublishNews {
-    final user = _currentUser;
-    if (user == null) return false;
-    return user.role == UserRole.doctor || user.role == UserRole.staff;
-  }
+  bool get canPublishNews =>
+      _currentUser?.role == UserRole.doctor ||
+      _currentUser?.role == UserRole.staff;
 
   Future<void> initialize() async {
-    if (!Hive.isBoxOpen(_newsBoxName)) {
-      await Hive.openBox(_newsBoxName);
+    for (final boxName in [_newsBoxName, _appointmentsBoxName]) {
+      if (!Hive.isBoxOpen(boxName)) {
+        await Hive.openBox(boxName);
+      }
     }
-    if (!Hive.isBoxOpen(_appointmentsBoxName)) {
-      await Hive.openBox(_appointmentsBoxName);
-    }
-
     _currentUser = HiveUserStorage.instance.getCurrentUser();
-    _loadInitialSlots();
-    _loadNewsFromHive();
-    _loadAppointmentsFromHive();
+    _availableSlots = ClinicSeedData.initialSlots();
+    _loadNews();
+    _loadAppointments();
     _loadSupportRequests();
     notifyListeners();
   }
@@ -61,59 +57,12 @@ class ClinicAppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _loadInitialSlots() {
-    final now = DateTime.now();
-    _availableSlots = [
-      TimeSlot(
-        id: 'slot_1',
-        doctorId: 'doc_1',
-        doctorName: 'د. أحمد منصور',
-        specialty: 'الباطنة والقلب',
-        dateTime: DateTime(now.year, now.month, now.day + 1, 11, 0),
-      ),
-      TimeSlot(
-        id: 'slot_2',
-        doctorId: 'doc_1',
-        doctorName: 'د. أحمد منصور',
-        specialty: 'الباطنة والقلب',
-        dateTime: DateTime(now.year, now.month, now.day + 1, 13, 30),
-      ),
-      TimeSlot(
-        id: 'slot_3',
-        doctorId: 'doc_2',
-        doctorName: 'د. سارة حسن',
-        specialty: 'التشخيص والمتابعة',
-        dateTime: DateTime(now.year, now.month, now.day + 2, 16, 0),
-      ),
-    ];
-  }
-
-  void _loadNewsFromHive() {
+  void _loadNews() {
     final box = Hive.box(_newsBoxName);
     if (box.isEmpty) {
-      _newsList = [
-        const ClinicNewsItem(
-          title: 'توسعة وحدة المتابعة الذكية للمرضى',
-          dateLabel: 'أخبار العيادة',
-          summary:
-              'إطلاق نظام متابعة دورية للحجوزات والاستفسارات الطبية عبر TabibBot.',
-          fullDetails:
-              'أطلقت العيادة نظام المتابعة الذكية للمرضى عبر المساعد الطبي TabibBot، مما يتيح للمرضى حجز المواعيد بسهولة، وتلقي إرشادات واضحة قبل الزيارة، ومتابعة استفساراتهم على مدار الساعة دون الحاجة للانتظار.',
-          icon: Icons.campaign_rounded,
-        ),
-        const ClinicNewsItem(
-          title: 'استقبال حالات جديدة في عيادة الباطنة والقلب',
-          dateLabel: 'تقدم طبي',
-          summary:
-              'تحديث بروتوكولات الفحص المبكر والمتابعة الدورية للحالات المزمنة.',
-          fullDetails:
-              'تم تحديث بروتوكولات الفحص المبكر في قسم الباطنة والقلب باستخدام أجهزة قياس ومراقبة حديثة، مع تخصيص مواعيد مرنة للمتابعة الدورية لمرضى الضغط والسكري لضمان استقرار حالتهم الصحية.',
-          icon: Icons.favorite_rounded,
-        ),
-      ];
+      _newsList = List.of(ClinicSeedData.defaultNews);
       return;
     }
-
     _newsList = box.values.map((raw) {
       return ClinicNewsItem(
         title: (raw['title'] as String?) ?? '',
@@ -150,12 +99,11 @@ class ClinicAppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _loadAppointmentsFromHive() {
+  void _loadAppointments() {
     final box = Hive.box(_appointmentsBoxName);
     _appointments = box.values.map((raw) {
-      final statusName = (raw['status'] as String?) ?? 'confirmed';
       final status = AppointmentStatus.values.firstWhere(
-        (s) => s.name == statusName,
+        (s) => s.name == ((raw['status'] as String?) ?? 'confirmed'),
         orElse: () => AppointmentStatus.confirmed,
       );
       return Appointment(
@@ -169,27 +117,23 @@ class ClinicAppController extends ChangeNotifier {
         status: status,
       );
     }).toList();
+    _syncBookedSlots();
+  }
 
-    // تعليم المواعيد المحجوزة مسبقاً كغير متاحة في قائمة Slots
-    final bookedSlotIds = _appointments
+  void _syncBookedSlots() {
+    final bookedIds = _appointments
         .where((a) => a.status == AppointmentStatus.confirmed)
         .map((a) => a.slotId)
         .toSet();
     _availableSlots = _availableSlots
-        .map(
-          (s) => bookedSlotIds.contains(s.id) ? s.copyWith(isBooked: true) : s,
-        )
+        .map((s) => s.copyWith(isBooked: bookedIds.contains(s.id)))
         .toList();
   }
 
   Future<void> addAppointment(Appointment appointment) async {
     _appointments = [appointment, ..._appointments];
-    _availableSlots = _availableSlots
-        .map((s) => s.id == appointment.slotId ? s.copyWith(isBooked: true) : s)
-        .toList();
-
-    final box = Hive.box(_appointmentsBoxName);
-    await box.put(appointment.id, {
+    _syncBookedSlots();
+    await Hive.box(_appointmentsBoxName).put(appointment.id, {
       'id': appointment.id,
       'slotId': appointment.slotId,
       'doctorName': appointment.doctorName,
@@ -203,20 +147,14 @@ class ClinicAppController extends ChangeNotifier {
   }
 
   Future<void> cancelAppointment(String appointmentId) async {
-    String? freedSlotId;
-    _appointments = _appointments.map((apt) {
-      if (apt.id == appointmentId) {
-        freedSlotId = apt.slotId;
-        return apt.copyWith(status: AppointmentStatus.cancelled);
-      }
-      return apt;
-    }).toList();
-
-    if (freedSlotId != null) {
-      _availableSlots = _availableSlots
-          .map((s) => s.id == freedSlotId ? s.copyWith(isBooked: false) : s)
-          .toList();
-    }
+    _appointments = _appointments
+        .map(
+          (apt) => apt.id == appointmentId
+              ? apt.copyWith(status: AppointmentStatus.cancelled)
+              : apt,
+        )
+        .toList();
+    _syncBookedSlots();
 
     final box = Hive.box(_appointmentsBoxName);
     final raw = box.get(appointmentId);
@@ -230,7 +168,7 @@ class ClinicAppController extends ChangeNotifier {
   }
 
   void _loadSupportRequests() {
-    if (Hive.isBoxOpen('staffRequestsBox')) {
+    if (Hive.isBoxOpen(_requestsBoxName)) {
       _supportRequests = HiveSupportStorage.instance.getAllRequests();
     }
   }
@@ -291,14 +229,5 @@ class ClinicAppController extends ChangeNotifier {
     await HiveUserStorage.instance.logout();
     _currentUser = null;
     notifyListeners();
-  }
-
-  String generateTempPassword({int length = 8}) {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789@#';
-    final rnd = Random.secure();
-    return List.generate(
-      length,
-      (_) => chars[rnd.nextInt(chars.length)],
-    ).join();
   }
 }
