@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:tabib_bot/screens/main_navigation_screen.dart';
+import 'core/clinic_app_controller.dart';
+import 'screens/main_navigation_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -8,18 +9,24 @@ Future<void> main() async {
   await Hive.initFlutter();
   await Hive.openBox('usersBox');
   await Hive.openBox('staffRequestsBox');
+  await ClinicAppController.instance.initialize();
 
-  runApp(const MyApp());
+  runApp(const TabibBotApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class TabibBotApp extends StatelessWidget {
+  const TabibBotApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
-      home: MainNavigationScreen(initialIndex: 0),
+    return MaterialApp(
+      title: 'TabibBot',
       debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorSchemeSeed: const Color(0xFF0D9488),
+      ),
+      home: const MainNavigationScreen(initialIndex: 0),
     );
   }
 }

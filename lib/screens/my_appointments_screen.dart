@@ -1,18 +1,11 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../core/clinic_app_controller.dart';
 import '../models/appointment.dart';
 
 class MyAppointmentsScreen extends StatelessWidget {
-  final ValueListenable<List<Appointment>>? appointmentsListenable;
-  final ValueChanged<String>? onCancelAppointment;
   final VoidCallback? onGoToChat;
 
-  const MyAppointmentsScreen({
-    super.key,
-    this.appointmentsListenable,
-    this.onCancelAppointment,
-    this.onGoToChat,
-  });
+  const MyAppointmentsScreen({super.key, this.onGoToChat});
 
   static const primaryTeal = Color(0xFF0D9488);
   static const softTealBg = Color(0xFFE8F5F3);
@@ -28,28 +21,28 @@ class MyAppointmentsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
-        appBar: AppBar(
-          backgroundColor: Colors.white,
-          elevation: 0,
-          title: const Text(
-            'مواعيدي',
-            style: TextStyle(fontWeight: FontWeight.bold, color: darkText),
-          ),
-        ),
-        body: appointmentsListenable == null
-            ? _buildEmptyState(context)
-            : ValueListenableBuilder<List<Appointment>>(
-                valueListenable: appointmentsListenable!,
-                builder: (context, appointments, _) {
-                  if (appointments.isEmpty) {
-                    return _buildEmptyState(context);
-                  }
+    final controller = ClinicAppController.instance;
 
-                  return ListView.separated(
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final appointments = controller.appointments;
+
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            backgroundColor: const Color(0xFFF8FAFC),
+            appBar: AppBar(
+              backgroundColor: Colors.white,
+              elevation: 0,
+              title: const Text(
+                'مواعيدي',
+                style: TextStyle(fontWeight: FontWeight.bold, color: darkText),
+              ),
+            ),
+            body: appointments.isEmpty
+                ? _buildEmptyState(context)
+                : ListView.separated(
                     padding: const EdgeInsets.all(16),
                     itemCount: appointments.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 12),
@@ -124,12 +117,13 @@ class MyAppointmentsScreen extends StatelessWidget {
                                 color: mutedText,
                               ),
                             ),
-                            if (isConfirmed && onCancelAppointment != null) ...[
+                            if (isConfirmed) ...[
                               const SizedBox(height: 12),
                               Align(
                                 alignment: Alignment.centerLeft,
                                 child: TextButton.icon(
-                                  onPressed: () => onCancelAppointment!(apt.id),
+                                  onPressed: () =>
+                                      controller.cancelAppointment(apt.id),
                                   icon: const Icon(
                                     Icons.cancel_outlined,
                                     size: 18,
@@ -149,10 +143,10 @@ class MyAppointmentsScreen extends StatelessWidget {
                         ),
                       );
                     },
-                  );
-                },
-              ),
-      ),
+                  ),
+          ),
+        );
+      },
     );
   }
 
