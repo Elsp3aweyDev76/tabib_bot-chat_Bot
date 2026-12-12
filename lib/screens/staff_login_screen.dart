@@ -3,7 +3,6 @@ import '../core/app_theme.dart';
 import '../core/clinic_app_controller.dart';
 import '../models/user_account.dart';
 import 'staff_register_screen.dart';
-import 'support_requests_screen.dart';
 
 class StaffLoginScreen extends StatefulWidget {
   final ValueChanged<UserAccount>? onLoginSuccess;
@@ -32,15 +31,14 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
   String _roleLabel(UserRole role) => switch (role) {
     UserRole.doctor => 'طبيب',
     UserRole.staff => 'عامل بالعيادة',
+    UserRole.support => 'الدعم الفني',
     UserRole.patient => 'مستخدم',
   };
 
   void _showSnack(String msg, {required bool isError}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: isError
-            ? ClinicColors.dangerRed
-            : ClinicColors.darkTeal,
+        backgroundColor: isError ? ClinicColors.dangerRed : ClinicColors.darkTeal,
         behavior: SnackBarBehavior.floating,
         content: Text(msg, style: const TextStyle(color: Colors.white)),
       ),
@@ -227,27 +225,6 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
                       ),
                     ),
                   ],
-                ),
-                TextButton.icon(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const SupportRequestsScreen(),
-                    ),
-                  ),
-                  icon: const Icon(
-                    Icons.admin_panel_settings_outlined,
-                    size: 18,
-                    color: ClinicColors.darkTeal,
-                  ),
-                  label: const Text(
-                    'مراجعة طلبات انضمام الطاقم (الدعم الفني)',
-                    style: TextStyle(
-                      color: ClinicColors.darkTeal,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                  ),
                 ),
               ],
             ),

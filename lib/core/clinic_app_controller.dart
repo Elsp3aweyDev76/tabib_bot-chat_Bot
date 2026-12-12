@@ -35,7 +35,10 @@ class ClinicAppController extends ChangeNotifier {
 
   bool get canPublishNews =>
       _currentUser?.role == UserRole.doctor ||
-      _currentUser?.role == UserRole.staff;
+      _currentUser?.role == UserRole.staff ||
+      _currentUser?.role == UserRole.support;
+
+  bool get canManageStaffRequests => _currentUser?.role == UserRole.support;
 
   Future<void> initialize() async {
     for (final boxName in [_newsBoxName, _appointmentsBoxName]) {
@@ -43,6 +46,7 @@ class ClinicAppController extends ChangeNotifier {
         await Hive.openBox(boxName);
       }
     }
+    await HiveUserStorage.instance.ensureDefaultSupportAccount();
     _currentUser = HiveUserStorage.instance.getCurrentUser();
     _availableSlots = ClinicSeedData.initialSlots();
     _loadNews();

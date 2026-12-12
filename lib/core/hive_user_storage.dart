@@ -33,6 +33,28 @@ class HiveUserStorage {
     return _box.values.any((item) => item['email'] == normalized);
   }
 
+  Future<void> ensureDefaultSupportAccount({
+    String email = 'support@tabibbot.com',
+    String? plainPassword,
+    String fullName = 'الدعم الفني للعيادة',
+    String phone = '01000000000',
+  }) async {
+    if (isEmailExists(email)) return;
+
+    final resolvedPassword =
+        plainPassword ?? const String.fromEnvironment('SUPPORT_PASSWORD');
+    if (resolvedPassword.trim().isEmpty) return;
+
+    await registerUser(
+      fullName: fullName,
+      email: email,
+      phone: phone,
+      plainPassword: resolvedPassword,
+      role: UserRole.support,
+      setAsCurrentUser: false,
+    );
+  }
+
   Future<UserAccount> registerUser({
     required String fullName,
     required String email,

@@ -1,5 +1,4 @@
-enum UserRole { patient, doctor, staff }
-
+enum UserRole { patient, doctor, staff, support }
 class UserAccount {
   final String id;
   final String fullName;

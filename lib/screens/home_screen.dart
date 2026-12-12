@@ -26,6 +26,8 @@ class HomeScreen extends StatelessWidget {
       return;
     }
 
+    final canManageRequests = controller.canManageStaffRequests;
+
     final logout = await showDialog<bool>(
       context: context,
       builder: (ctx) => Directionality(
@@ -34,21 +36,22 @@ class HomeScreen extends StatelessWidget {
           title: const Text('حساب طاقم العيادة'),
           content: Text('أنت مسجل حالياً باسم: ${user.fullName}'),
           actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(ctx, false);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const SupportRequestsScreen(),
-                  ),
-                );
-              },
-              child: const Text(
-                'طلبات الطاقم',
-                style: TextStyle(color: ClinicColors.primaryTeal),
+            if (canManageRequests)
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(ctx, false);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const SupportRequestsScreen(),
+                    ),
+                  );
+                },
+                child: const Text(
+                  'طلبات الطاقم',
+                  style: TextStyle(color: ClinicColors.primaryTeal),
+                ),
               ),
-            ),
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('إغلاق'),

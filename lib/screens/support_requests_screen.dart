@@ -83,6 +83,7 @@ class SupportRequestsScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
+        final canAccess = controller.canManageStaffRequests;
         final requests = controller.supportRequests;
 
         return Directionality(
@@ -98,7 +99,21 @@ class SupportRequestsScreen extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
             ),
-            body: requests.isEmpty
+            body: !canAccess
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'هذه الصفحة متاحة لحسابات طاقم العيادة المسجلة فقط.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: ClinicColors.mutedText,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  )
+                : requests.isEmpty
                 ? const Center(
                     child: Text(
                       'لا توجد طلبات انضمام مسجلة حالياً.',
