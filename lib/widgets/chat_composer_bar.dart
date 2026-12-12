@@ -28,7 +28,7 @@ class ChatComposerBar extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: suggestions.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (_, i) => ActionChip(
               label: Text(suggestions[i]),
               onPressed: () => onSendText(suggestions[i]),
